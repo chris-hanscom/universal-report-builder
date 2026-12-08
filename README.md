@@ -2,6 +2,8 @@
 
 Turn a CSV or Excel spreadsheet into an interactive report in your browser. The site uses static HTML, CSS, and JavaScript. All analysis runs locally, and source files stay in the browser.
 
+[Try Universal Report Builder](https://chris-hanscom.github.io/universal-report-builder/)
+
 ![Universal Report Builder settings for the sample report](docs/screenshots/report-settings.webp)
 
 [Category and distribution charts](docs/screenshots/category-charts.webp) · [Revenue trend](docs/screenshots/revenue-trend.webp) · [Data preview table](docs/screenshots/data-preview.webp)
