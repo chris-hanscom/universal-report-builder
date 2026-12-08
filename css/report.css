@@ -1,0 +1,169 @@
+:root {
+  --bg: #f4f7fb;
+  --bg-soft: #ffffff;
+  --panel: #ffffff;
+  --text: #1f2937;
+  --text-soft: #6b7280;
+  --accent: #1f4e78;
+  --accent-2: #2d6fa3;
+  --border: #dde5ef;
+  --pill-bg: #e7f0f8;
+  --pill-text: #1f4e78;
+  --table-head: #eef4f9;
+  --shadow: 0 10px 24px rgba(0,0,0,0.08);
+}
+
+.theme-dark {
+  --bg: #0f172a;
+  --bg-soft: #111827;
+  --panel: #1f2937;
+  --text: #f3f4f6;
+  --text-soft: #cbd5e1;
+  --accent: #2563eb;
+  --accent-2: #1d4ed8;
+  --border: #334155;
+  --pill-bg: #243447;
+  --pill-text: #dbeafe;
+  --table-head: #263244;
+  --shadow: 0 12px 24px rgba(0,0,0,0.28);
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.report-wrap {
+  max-width: 1280px;
+}
+
+.hero {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #fff;
+  border-radius: 1rem;
+  padding: 2rem;
+  box-shadow: var(--shadow);
+}
+
+.meta-pill {
+  display: inline-block;
+  background: rgba(255,255,255,0.16);
+  color: #fff;
+  padding: 0.45rem 0.8rem;
+  border-radius: 999px;
+  font-size: 0.95rem;
+}
+
+.metric-card,
+.report-panel {
+  background: var(--panel);
+  border-radius: 1rem;
+  padding: 1.15rem;
+  box-shadow: var(--shadow);
+  color: var(--text);
+}
+
+.metric-label {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-soft);
+  margin-bottom: 0.45rem;
+}
+
+.metric-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.1;
+  margin-bottom: 0.3rem;
+}
+
+.metric-sub {
+  font-size: 0.9rem;
+  color: var(--text-soft);
+  line-height: 1.5;
+}
+
+.pill {
+  display: inline-block;
+  margin: 0.15rem 0.35rem 0.15rem 0;
+  padding: 0.38rem 0.7rem;
+  border-radius: 999px;
+  background: var(--pill-bg);
+  color: var(--pill-text);
+  font-size: 0.88rem;
+}
+
+.chart-wrap {
+  position: relative;
+  height: 320px;
+}
+
+.chart-wrap-wide {
+  height: 360px;
+}
+
+.report-table-wrap {
+  max-height: 72vh;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+
+.table {
+  color: var(--text);
+  margin-bottom: 0;
+}
+
+.table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--table-head);
+  z-index: 1;
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.table td {
+  border-color: var(--border);
+}
+
+.table-striped > tbody > tr:nth-of-type(odd) > * {
+  color: var(--text);
+  background-color: rgba(127,127,127,0.04);
+}
+
+.small-note,
+.text-muted {
+  color: var(--text-soft) !important;
+}
+
+.report-view .table {
+  --bs-table-color: var(--text);
+  --bs-table-bg: var(--panel);
+  --bs-table-border-color: var(--border);
+  --bs-table-striped-color: var(--text);
+  --bs-table-striped-bg: rgba(127, 127, 127, 0.06);
+  --bs-table-hover-color: var(--text);
+  --bs-table-hover-bg: rgba(127, 127, 127, 0.12);
+}
+
+.report-view .table th,
+.report-view .table td {
+  padding-inline: 0.65rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 6rem;
+}
+
+.report-view .hero h2,
+.report-view .metric-label,
+.report-view .report-panel h3 {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 540px) {
+  .report-view .hero { padding: 1.25rem; }
+  .chart-wrap, .chart-wrap-wide { height: 280px; }
+}
