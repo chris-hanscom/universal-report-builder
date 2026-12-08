@@ -1,7 +1,6 @@
 (() => {
   'use strict';
 
-  const idWords = ['id', 'record', 'zip', 'phone', 'postal', 'account', 'invoice', 'order number'];
   const groupedInteger = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
   const decimal = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const dateLabel = date => date.toISOString().split('T')[0];
@@ -49,7 +48,34 @@
     return values.reduce((total, value) => total + value, 0);
   }
 
-  function scoreNumeric(values, name, rowCount) {
+  function normalizedName(name) {
+    return name.replace(/([A-Z])([A-Z][a-z])/g, '$1 $2').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+
+  function isIdentifier(column) {
+    const name = normalizedName(column.name);
+    return /(?:^| )id(?: |$)|(?:^| )ids$/.test(name)
+      || /(?:^| )(?:zip(?: ?code)?|postal ?code|phone(?: ?number)?|sku|upc|gtin|isbn|ssn)$/.test(name)
+      || /^(?:account|invoice|order|record|ticket|customer|employee|member|product|tracking)(?: (?:number|no|code|key))$/.test(name);
+  }
+
+  function isRate(column) {
+    return column.percent || /%/.test(column.name)
+      || /(?:^| )(?:percent|percentage|pct|rate|ratio|average|avg)(?: |$)/.test(normalizedName(column.name));
+  }
+
+  function isNumber(value) {
+    return (typeof value === 'number' || typeof value === 'bigint') && Number.isFinite(Number(value));
+  }
+
+  function formatMeasure(value, column) {
+    if (column.percent) {
+      return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value)}%`;
+    }
+    return formatNumber(value, decimal);
+  }
+
+  function scoreNumeric(values, rowCount) {
     if (!values.length) return -9999;
     const unique = new Set(values).size;
     const numbers = values.map(Number);
@@ -57,16 +83,15 @@
     const meanAbsolute = numbers.reduce((total, number) => total + Math.abs(number), 0) / numbers.length;
     const squaredDiffs = numbers.reduce((total, number) => total + (number - mean) ** 2, 0);
     const std = numbers.length > 1 ? Math.sqrt(squaredDiffs / (numbers.length - 1)) : 0;
-    const idPenalty = idWords.some(word => name.toLowerCase().includes(word)) ? 1.25 : 0;
     const constantPenalty = unique <= 1 ? 1.5 : 0;
     return values.length / Math.max(rowCount, 1) * 3 + unique / values.length * 2
-      + std / Math.max(meanAbsolute, 1) * 1.2 - idPenalty - constantPenalty;
+      + std / Math.max(meanAbsolute, 1) * 1.2 - constantPenalty;
   }
 
   function numericCards(columns, rowCount) {
     const ranked = columns.map(column => {
-      const valid = column.values.filter(value => value !== null);
-      return { column, valid, score: scoreNumeric(valid, column.name, rowCount) };
+      const valid = column.values.filter(isNumber);
+      return { column, valid, score: scoreNumeric(valid, rowCount) };
     }).filter(item => item.score > -1).sort((left, right) => right.score - left.score);
     const limit = ranked.length <= 3 ? ranked.length : ranked.length <= 6 ? 4 : 5;
     return ranked.slice(0, limit).map(({ column, valid }) => {
@@ -74,7 +99,7 @@
       const total = sum(sorted);
       const midpoint = Math.floor(sorted.length / 2);
       return {
-        column, sorted, total,
+        column, sorted, total, rate: isRate(column),
         mean: total / sorted.length,
         median: sorted.length % 2 ? sorted[midpoint] : (sorted[midpoint - 1] + sorted[midpoint]) / 2,
         min: sorted[0],
@@ -89,11 +114,16 @@
     return [...counts].sort((a, b) => b[1] - a[1]);
   }
 
+  function categoryLabel(value) {
+    return value === null ? '' : textLabel(value).trim();
+  }
+
   function chooseCategory(groups, rowCount) {
     const candidates = [];
     const cutoff = Math.max(14, Math.min(30, Math.floor(rowCount * 0.2)));
     for (const column of groups.text) {
-      const labels = column.values.filter(value => value !== null).map(value => textLabel(value).trim()).filter(Boolean);
+      if (isIdentifier(column)) continue;
+      const labels = column.values.map(categoryLabel).filter(Boolean);
       const counts = frequency(labels);
       if (counts.length < 2 || counts.length > cutoff) continue;
       const topShare = counts[0][1] / labels.length;
@@ -115,14 +145,13 @@
     return { title, labels: entries.map(([label]) => label), values: entries.map(([, value]) => value) };
   }
 
-  function categoryCharts(groups, rowCount) {
-    const category = chooseCategory(groups, rowCount);
+  function categoryCharts(category) {
     if (!category) return [];
-    const entries = frequency(category.values.map(value => value === null ? 'Blank' : textLabel(value).trim() || 'Blank'));
+    const entries = frequency(category.values.map(value => categoryLabel(value) || 'Blank'));
     const unique = entries.length;
     if (unique < 2) return [];
     const barLimit = unique <= 7 ? unique : unique <= 12 ? 8 : 10;
-    const bar = { type: 'bar', label: 'Count', ...chart(`Top values in ${category.name}`, entries.slice(0, barLimit)) };
+    const bar = { id: 'category-chart', type: 'bar', label: 'Count', ...chart(`Top values in ${category.name}`, entries.slice(0, barLimit)) };
     if (unique > 12) return [bar];
 
     const pieLimit = unique <= 4 ? unique : unique <= 7 ? Math.min(6, unique) : 5;
@@ -154,38 +183,80 @@
   function trend(groups, rowCount) {
     const rankedDates = groups.date.map(column => {
       const valid = column.values.filter(value => value !== null);
-      return { column, coverage: valid.length, unique: new Set(valid.map(Number)).size };
-    }).filter(item => item.coverage >= 2).sort((a, b) => b.coverage - a.coverage || b.unique - a.unique);
+      return { column, coverage: valid.length, unique: new Set(valid.map(dateLabel)).size };
+    }).filter(item => item.unique >= 2).sort((a, b) => b.coverage - a.coverage || b.unique - a.unique);
     const dates = rankedDates[0]?.column.values;
     if (!dates) return null;
+    const days = dates.map(date => date ? dateLabel(date) : null);
 
     const rankedNumbers = groups.numeric.flatMap(column => {
-      const paired = column.values.filter((value, index) => value !== null && dates[index] !== null);
-      return paired.length >= 2 ? [{ column, score: scoreNumeric(paired, column.name, rowCount) }] : [];
+      const paired = [];
+      const coveredDays = new Set();
+      column.values.forEach((value, index) => {
+        if (!isNumber(value) || days[index] === null) return;
+        paired.push(value);
+        coveredDays.add(days[index]);
+      });
+      return coveredDays.size >= 2 ? [{ column, score: scoreNumeric(paired, rowCount) }] : [];
     }).sort((a, b) => b.score - a.score);
     const column = rankedNumbers[0]?.column;
     if (!column) return null;
 
     const byDate = new Map();
     column.values.forEach((value, index) => {
-      if (value === null || dates[index] === null) return;
-      const day = dateLabel(dates[index]);
-      byDate.set(day, (byDate.get(day) ?? 0) + Number(value));
+      if (!isNumber(value) || days[index] === null) return;
+      accumulate(byDate, days[index], value);
     });
     if (byDate.size < 2) return null;
 
+    const mean = isRate(column);
     const entries = [...byDate].sort(([a], [b]) => a.localeCompare(b)).slice(-30);
-    const title = `${column.name} over time`;
-    return { type: 'line', label: title, ...chart(title, entries) };
+    const title = `${mean ? 'Average ' : ''}${column.name} over time`;
+    const points = entries.map(([day, data]) => ({ label: day, value: mean ? data.total / data.count : data.total, count: data.count }))
+      .filter(point => Number.isFinite(point.value));
+    if (points.length < 2) return null;
+    return { id: 'trend-chart', type: 'line', label: title, column, mean, points, ...chart(title, points.map(point => [point.label, point.value])) };
+  }
+
+  function accumulate(buckets, key, value) {
+    const bucket = buckets.get(key) ?? { total: 0, count: 0 };
+    bucket.total += Number(value);
+    bucket.count++;
+    buckets.set(key, bucket);
+  }
+
+  function groupComparison(category, cards) {
+    if (!category) return null;
+    for (const { column, rate } of cards) {
+      const buckets = new Map();
+      column.values.forEach((value, index) => {
+        const label = categoryLabel(category.values[index]);
+        if (label && isNumber(value)) accumulate(buckets, label, value);
+      });
+      if (buckets.size < 2) continue;
+
+      const points = [...buckets].map(([label, data]) => ({
+        label, count: data.count, value: rate ? data.total / data.count : data.total
+      })).filter(point => Number.isFinite(point.value)).sort((a, b) => b.value - a.value);
+      if (points.length < 2) continue;
+      const shown = points.slice(0, 10);
+      const title = `${rate ? 'Average ' : ''}${column.name} by ${category.name}`;
+      return {
+        id: 'comparison-chart', type: 'bar', horizontal: true, label: rate ? 'Average' : 'Total',
+        column, category, mean: rate, points: shown, groupCount: points.length,
+        ...chart(title, shown.map(point => [point.label, point.value]))
+      };
+    }
+    return null;
   }
 
   function analyze({ columns, rowCount }) {
-    const groups = { numeric: [], date: [], bool: [], text: [] };
+    const groups = { numeric: [], date: [], bool: [], text: [], identifier: [] };
     let missing = 0;
     let earliest = null;
     let latest = null;
     for (const column of columns) {
-      groups[column.type].push(column);
+      groups[isIdentifier(column) ? 'identifier' : column.type].push(column);
       for (const value of column.values) {
         if (value === null) missing++;
         else if (column.type === 'date') {
@@ -196,19 +267,22 @@
     }
 
     const cards = numericCards(groups.numeric, rowCount);
+    const category = chooseCategory(groups, rowCount);
     const charts = [
-      ...categoryCharts(groups, rowCount),
+      ...categoryCharts(category),
       ...cards.slice(0, 2).map(histogram).filter(Boolean)
     ];
+    const comparison = groupComparison(category, cards);
+    if (comparison) charts.push(comparison);
     const line = trend(groups, rowCount);
     if (line) charts.push(line);
 
     return {
-      columns, rowCount, groups, missing, cards, charts,
+      columns, rowCount, groups, missing, cards, charts, category, comparison, line,
       missingShare: missing / (rowCount * columns.length),
       dateRange: earliest ? [dateLabel(earliest), dateLabel(latest)] : null
     };
   }
 
-  window.ReportAnalysis = { analyze, formatCell, formatNumber, fixedNumber, groupedInteger, decimal };
+  window.ReportAnalysis = { analyze, formatCell, formatNumber, fixedNumber, groupedInteger, decimal, formatMeasure, categoryLabel, frequency, isNumber };
 })();

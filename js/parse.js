@@ -269,10 +269,15 @@
       .map(name => name.trim().toLowerCase()).filter(Boolean));
     const columns = columnNames(table.header).flatMap((name, index) => {
       if (excluded.has(name.toLowerCase())) return [];
-      return [{ name, ...inferColumn(table.rows.map(row => row[index]), spreadsheet) }];
+      const rawValues = table.rows.map(row => row[index]);
+      const inferred = inferColumn(rawValues, spreadsheet);
+      const present = rawValues.filter(value => !isMissing(value));
+      const percent = inferred.type === 'numeric' && present.length > 0
+        && present.filter(value => typeof value === 'string' && value.trim().endsWith('%')).length / present.length >= 0.8;
+      return [{ name, sourceIndex: index, percent, ...inferred }];
     });
     if (!table.rows.length || !columns.length) throw new Error('The input file has no rows or columns after loading and filtering.');
-    return { columns, rowCount: table.rows.length };
+    return { columns, rowCount: table.rows.length, rawRows: table.rows };
   }
 
   async function parseFile(file, exclusions) {

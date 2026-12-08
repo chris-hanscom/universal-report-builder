@@ -15,62 +15,122 @@
 2026-11-10,West,1250.00,12,Yes,
 2026-11-11,North,1535.00,15,Yes,`;
 
-  const form = document.getElementById('reportForm');
+  const start = document.getElementById('start');
+  const results = document.getElementById('results');
+  const target = document.getElementById('report');
   const source = document.getElementById('sourceFile');
+  const choose = document.getElementById('chooseFile');
+  const picker = document.getElementById('filePicker');
   const rowsInput = document.getElementById('previewRows');
+  const options = document.getElementById('options');
+  const optionsButton = document.getElementById('optionsButton');
   const example = document.getElementById('exampleButton');
-  const generate = document.getElementById('generateButton');
   const status = document.getElementById('status');
   const error = document.getElementById('reportError');
-  const target = document.getElementById('report');
+  let busy = false;
 
-  async function build(useSample) {
-    if (!rowsInput.reportValidity()) return;
+  function showOptions(open) {
+    options.hidden = !open;
+    optionsButton.setAttribute('aria-expanded', String(open));
+  }
+
+  async function build(file) {
+    if (busy || start.hidden) return;
+    error.hidden = true;
     const previewRows = rowsInput.valueAsNumber;
     if (!Number.isSafeInteger(previewRows)) {
-      error.textContent = 'Enter a whole number for the preview rows.';
-      error.hidden = false;
+      showOptions(true);
+      rowsInput.setCustomValidity('Enter a whole number for the preview rows.');
+      rowsInput.reportValidity();
       return;
     }
+
+    const filename = file?.name.replace(/\.[^.]+$/, '');
     const settings = {
-      title: document.getElementById('reportTitle').value.trim() || 'Universal Weekly Report',
+      title: document.getElementById('reportTitle').value.trim() || filename || 'Universal Weekly Report',
       dark: document.getElementById('theme').value === 'dark',
       previewRows
     };
-    const file = source.files[0];
     const exclusions = document.getElementById('excludedColumns').value;
-    generate.disabled = true;
-    example.disabled = true;
-    error.hidden = true;
-    target.hidden = true;
-    status.textContent = 'Building report…';
-    form.setAttribute('aria-busy', 'true');
+    busy = true;
+    for (const button of [choose, example, optionsButton]) button.disabled = true;
+    status.textContent = 'Analyzing your file…';
 
     try {
-      // Let the browser show the busy state before running the analysis.
       await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
-      const data = useSample
-        ? ReportInput.fromTable(ReportInput.parseCsv(sample), exclusions)
-        : await ReportInput.parseFile(file, exclusions);
-      const heading = ReportView.render(target, ReportAnalysis.analyze(data), settings);
-      status.textContent = useSample ? 'Showing a report for the sample data.' : `Report generated for ${file.name}.`;
+      const data = file
+        ? await ReportInput.parseFile(file, exclusions)
+        : ReportInput.fromTable(ReportInput.parseCsv(sample), exclusions);
+      const report = ReportAnalysis.analyze(data);
+      const quality = ReportQuality.inspect(data, report);
+      results.classList.toggle('theme-dark', settings.dark);
+      if (settings.dark) results.setAttribute('data-bs-theme', 'dark');
+      else results.removeAttribute('data-bs-theme');
+
+      start.hidden = true;
+      results.hidden = false;
+      const heading = ReportView.render(target, report, quality, settings);
+      window.scrollTo(0, 0);
       heading.focus({ preventScroll: true });
-      target.scrollIntoView({ block: 'start' });
     } catch (problem) {
-      target.hidden = true;
-      status.textContent = '';
+      ReportView.clear(target);
+      results.hidden = true;
+      start.hidden = false;
       error.textContent = problem.message || 'The report could not be generated.';
       error.hidden = false;
     } finally {
-      form.removeAttribute('aria-busy');
-      generate.disabled = false;
-      example.disabled = false;
+      status.textContent = '';
+      for (const button of [choose, example, optionsButton]) button.disabled = false;
+      busy = false;
     }
   }
 
-  form.addEventListener('submit', event => {
+  function allowFileDrop(event) {
+    if (!event.dataTransfer.types.includes('Files')) return false;
     event.preventDefault();
-    build(false);
+    return true;
+  }
+
+  choose.addEventListener('click', () => source.click());
+  source.addEventListener('change', () => {
+    const [file] = source.files;
+    source.value = '';
+    if (file) build(file);
   });
-  example.addEventListener('click', () => build(true));
+  example.addEventListener('click', () => build(null));
+  optionsButton.addEventListener('click', () => showOptions(options.hidden));
+  options.addEventListener('submit', event => event.preventDefault());
+  rowsInput.addEventListener('input', () => rowsInput.setCustomValidity(''));
+
+  picker.addEventListener('dragover', event => {
+    if (!allowFileDrop(event)) return;
+    event.dataTransfer.dropEffect = busy ? 'none' : 'copy';
+    picker.classList.toggle('is-dragging', !busy);
+  });
+  picker.addEventListener('dragleave', event => {
+    if (!picker.contains(event.relatedTarget)) picker.classList.remove('is-dragging');
+  });
+  picker.addEventListener('drop', event => {
+    if (!allowFileDrop(event)) return;
+    picker.classList.remove('is-dragging');
+    const [file] = event.dataTransfer.files;
+    if (event.dataTransfer.files.length > 1) {
+      error.textContent = 'Choose one file for each analysis.';
+      error.hidden = false;
+    } else if (file) build(file);
+  });
+  // Keep a file dropped outside the picker from replacing the page.
+  start.addEventListener('dragover', allowFileDrop);
+  start.addEventListener('drop', allowFileDrop);
+
+  document.getElementById('restart').addEventListener('click', event => {
+    event.preventDefault();
+    ReportView.clear(target);
+    results.hidden = true;
+    start.hidden = false;
+    showOptions(false);
+    error.hidden = true;
+    window.scrollTo(0, 0);
+    choose.focus({ preventScroll: true });
+  });
 })();

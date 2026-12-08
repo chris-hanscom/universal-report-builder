@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Turn a CSV or Excel spreadsheet into an interactive report directly in your browser.">
+  <meta name="description" content="Get key findings, charts, and data quality checks from any CSV or Excel spreadsheet directly in your browser.">
   <title>Universal Report Builder</title>
   <link rel="stylesheet" href="vendor/bootstrap.min.css">
   <link rel="stylesheet" href="css/report.css">
@@ -12,58 +12,61 @@
   <script defer src="vendor/chart.umd.js"></script>
   <script defer src="js/parse.js"></script>
   <script defer src="js/analyze.js"></script>
+  <script defer src="js/quality.js"></script>
   <script defer src="js/render.js"></script>
   <script defer src="js/app.js"></script>
 </head>
 <body>
-  <header class="app-header">
-    <div class="app-container">
-      <h1>Universal Report Builder</h1>
-      <p>Turn a CSV or Excel spreadsheet into an interactive report. Your data stays in this browser.</p>
-    </div>
-  </header>
+  <main>
+    <section class="start-screen" id="start" aria-labelledby="startHeading">
+      <div class="start-content">
+        <h1 id="startHeading">Universal Report Builder</h1>
+        <p class="start-description">Choose a spreadsheet to see its key findings, charts, and data quality checks.</p>
+        <div class="file-picker" id="filePicker">
+          <button class="choose-file" id="chooseFile" type="button" aria-describedby="fileHelp">Choose a file</button>
+          <input id="sourceFile" type="file" accept=".csv,.xls,.xlsx" hidden>
+          <p class="field-help" id="fileHelp">Drop a file here or browse for a CSV, XLSX, or XLS file.</p>
+        </div>
+        <div class="start-actions">
+          <button class="quiet-button" id="exampleButton" type="button">Try sample data</button>
+          <button class="quiet-button" id="optionsButton" type="button" aria-controls="options" aria-expanded="false">Options</button>
+        </div>
 
-  <main class="app-container">
-    <section class="setup" aria-labelledby="setup-heading">
-      <h2 id="setup-heading">Report settings</h2>
-      <form id="reportForm">
-        <div class="settings-grid">
-          <div class="setting file-setting">
-            <label for="sourceFile">Source file</label>
-            <input class="form-control" id="sourceFile" name="file" type="file" accept=".csv,.xls,.xlsx" aria-describedby="fileHelp" required>
-            <p class="field-help" id="fileHelp">CSV, XLSX, or XLS. Excel reports use the first worksheet.</p>
-          </div>
-          <div class="setting title-setting">
+        <form class="options" id="options" hidden>
+          <div class="setting">
             <label for="reportTitle">Report title</label>
-            <input class="form-control" id="reportTitle" name="title" type="text" value="Universal Weekly Report">
+            <input class="form-control" id="reportTitle" type="text" placeholder="Use the file name">
           </div>
-          <div class="setting exclude-setting">
-            <label for="excludedColumns">Columns to exclude <span>(optional)</span></label>
-            <input class="form-control" id="excludedColumns" name="exclude" type="text" aria-describedby="excludeHelp">
+          <div class="setting">
+            <label for="excludedColumns">Columns to exclude</label>
+            <input class="form-control" id="excludedColumns" type="text" aria-describedby="excludeHelp">
             <p class="field-help" id="excludeHelp">Separate column names with commas.</p>
           </div>
-          <div class="setting theme-setting">
+          <div class="setting">
             <label for="theme">Report theme</label>
-            <select class="form-select" id="theme" name="theme">
+            <select class="form-select" id="theme">
               <option value="light">Light</option>
               <option value="dark">Dark</option>
             </select>
           </div>
-          <div class="setting rows-setting">
+          <div class="setting">
             <label for="previewRows">Preview rows</label>
-            <input class="form-control" id="previewRows" name="rows" type="number" step="1" value="50" required>
+            <input class="form-control" id="previewRows" type="number" step="1" value="50" required>
           </div>
-        </div>
-        <div class="actions">
-          <button class="btn btn-primary" id="generateButton" type="submit">Generate report</button>
-          <button class="btn btn-outline-secondary" id="exampleButton" type="button">Try sample data</button>
-          <p id="status" class="field-help mb-0" role="status"></p>
-        </div>
-        <p class="error-message mb-0" id="reportError" role="alert" hidden></p>
-      </form>
+        </form>
+        <p class="field-help local-note">Your file stays in your browser.</p>
+        <p class="run-status" id="status" role="status"></p>
+        <p class="error-message" id="reportError" role="alert" hidden></p>
+        <noscript><p>This report builder requires JavaScript.</p></noscript>
+      </div>
     </section>
-    <article id="report" class="report-view" aria-label="Generated report" hidden></article>
-    <noscript><p>This report builder requires JavaScript.</p></noscript>
+
+    <div id="results" class="results" hidden>
+      <div class="report-navigation">
+        <a id="restart" href="#start"><span aria-hidden="true">←</span> Run another analysis</a>
+      </div>
+      <article id="report" class="report-view" aria-label="Generated report" hidden></article>
+    </div>
   </main>
 </body>
 </html>

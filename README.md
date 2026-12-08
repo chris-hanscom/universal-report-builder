@@ -1,32 +1,31 @@
 # Universal Report Builder
 
-Turn a CSV or Excel spreadsheet into an interactive report in your browser. The site uses static HTML, CSS, and JavaScript. All analysis runs locally, and source files stay in the browser.
+Choose a CSV or Excel spreadsheet to get an interactive report with key findings, charts, and data-quality checks. All analysis runs locally in your browser.
 
 [Try Universal Report Builder](https://chris-hanscom.github.io/universal-report-builder/)
 
-![Universal Report Builder settings for the sample report](docs/screenshots/report-settings.webp)
+![Universal Report Builder home screen with a file picker and optional settings](docs/screenshots/report-settings.webp)
 
-[Category and distribution charts](docs/screenshots/category-charts.webp) · [Revenue trend](docs/screenshots/revenue-trend.webp) · [Data preview table](docs/screenshots/data-preview.webp)
+[Sample findings](docs/screenshots/key-findings.webp) · [Category and distribution charts](docs/screenshots/category-charts.webp) · [Revenue trend](docs/screenshots/revenue-trend.webp) · [Data preview table](docs/screenshots/data-preview.webp)
 
 ## Use the builder
 
 1. Open `index.html` in a modern browser, or visit the published GitHub Pages site.
-2. Choose a `.csv`, `.xlsx`, or `.xls` file. Use **Try sample data** to see a report without selecting a file.
-3. Set the report title, choose a light or dark theme, and enter any columns to exclude. Separate column names with commas. Matching ignores capitalization and surrounding spaces.
-4. Choose how many rows to show in the preview and select **Generate report**. The report appears below the settings.
+2. Choose or drop a `.csv`, `.xlsx`, or `.xls` file. The report opens as soon as the file is analyzed. **Try sample data** opens a report you can explore immediately.
+3. Use **Options** before choosing a file to set the report title, theme, excluded columns, or preview length. By default, the file name becomes the report title. Column exclusions ignore capitalization and surrounding spaces.
+4. Use **Run another analysis** to return to the file picker.
 
-The default preview is 50 rows. Use `0` for a header-only preview. A negative count omits that many rows from the end. Summaries and charts use all rows after the excluded columns are removed.
+The default preview is 50 rows. Use `0` for a header-only preview. A negative count omits that many rows from the end. Charts and summaries use all rows in the included columns.
 
 ## What the report includes
 
-- Row and column totals, missing cell count and percentage, and detected date range.
-- Automatic numeric, date, Boolean, and text column profiling, including support for common currency and percentage strings.
-- Numeric summary cards with totals, averages, medians, and maximums.
-- Category pie and bar charts, including automatic grouping into **Other** when appropriate.
-- Histograms for the two highest-ranked numeric columns and a daily trend covering up to 30 dates when usable date and numeric columns are available.
-- A scrollable data preview with sticky headers.
+- **Key Findings** summarizes up to five observations and links to the supporting charts or data checks.
+- **Comparisons and trends** show category counts, numeric distributions, totals by group, and daily trends for up to 30 dates when the data supports them.
+- **Column profiling** identifies numeric, date, Boolean, and text fields. Header patterns identify common IDs, ZIP codes, phone numbers, and similar fields so they stay out of numeric totals. Rates and percentages use simple averages where an aggregate is needed.
+- **Data Quality** identifies missing cells after parsing, exact repeated rows across the included source columns, and values beyond 1.5 times the interquartile range. Unusual-value checks require eight or more numeric values and a nonzero interquartile range. Open a check to inspect affected records and see the original values.
+- **Preview Table** displays the cleaned data with sticky column headers.
 
-CSV input uses comma-separated UTF-8 text and supports quoted fields with embedded commas or newlines. Excel uses the first worksheet and reads saved formula values. Use consistent date formats in a column for reliable detection. Spreadsheet parsing and edge-case type inference can differ from pandas, especially with mixed date formats. Large files and large table previews use browser memory.
+CSV input uses comma-separated UTF-8 text and supports quoted fields with embedded commas or newlines. Excel uses the first worksheet and reads saved formula values. Consistent date formats make automatic detection more reliable. Large files and large previews use browser memory.
 
 ## Publish on GitHub Pages
 
@@ -48,6 +47,7 @@ The package includes a `.nojekyll` file for plain static publishing. Include it 
 | `css/report.css` | Report layout and light and dark themes |
 | `js/parse.js` | File reading, column cleanup, exclusions, and type detection |
 | `js/analyze.js` | Summary statistics, chart selection, and chart data |
+| `js/quality.js` | Data checks, key findings, and their supporting evidence |
 | `js/render.js` | Report layout, preview table, and chart rendering |
 | `js/app.js` | Form handling and sample data |
 | `vendor/` | Pinned browser libraries and their license notices |
